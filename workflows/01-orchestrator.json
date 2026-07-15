@@ -1,0 +1,184 @@
+{
+  "name": "Workflow 1 - Orchestrator",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "judol",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        0
+      ],
+      "id": "b1c6c4da-022d-4611-ad3e-c7afed24daec",
+      "name": "Webhook In",
+      "webhookId": "28645660-d1ed-4f81-b95b-46dc40747353"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validasi input & bentuk query Google\nconst body = $json.body || {};\nconst url  = (body.url  || '').trim();\nconst job_id = (body.job_id || '').trim();\n\nif (!url)    throw new Error('Field \"url\" wajib diisi');\nif (!job_id) throw new Error('Field \"job_id\" wajib diisi');\n\nreturn [{\n  json: {\n    query:  `site:${url}`,\n    domain: url,\n    job_id: job_id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        0
+      ],
+      "id": "0e78d527-2e6c-4474-afe8-5c2c7369f9a1",
+      "name": "Generate Query"
+    },
+    {
+      "parameters": {
+        "jsCode": "const starts = [1, 11, 21, 31, 41];\n\nreturn starts.map(start => ({\n  json: {\n    query: $json.query,\n    domain: $json.domain,\n    job_id: $json.job_id,\n    start,\n    total_pages: starts.length\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9287da7f-d70c-4157-8f4c-39be895ba4fd",
+      "name": "Generate Pagination"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'accepted', job_id: $('Generate Query').item.json.job_id }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -208
+      ],
+      "id": "805530d9-e506-426f-9af8-411156d316d6",
+      "name": "Respond to Frontend"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/judol-scraper",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.query }}"
+            },
+            {
+              "name": "domain",
+              "value": "={{ $json.domain }}"
+            },
+            {
+              "name": "=job_id",
+              "value": "={{ $json.job_id }}"
+            },
+            {
+              "name": "=start",
+              "value": "={{ $json.start }}"
+            },
+            {
+              "name": "total_pages",
+              "value": "={{$json.total_pages}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 500
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "e81def8b-f597-492a-97f6-bbd1d52cfe2c",
+      "name": "Trigger Scraper Worker",
+      "onError": "continueRegularOutput",
+      "notes": "Fire-and-forget: timeout pendek, error diabaikan. Worker akan jalan async."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook In": {
+      "main": [
+        [
+          {
+            "node": "Generate Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Query": {
+      "main": [
+        [
+          {
+            "node": "Generate Pagination",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond to Frontend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Pagination": {
+      "main": [
+        [
+          {
+            "node": "Trigger Scraper Worker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b4cb3c76-1d8c-4a07-9380-225e3ab2a8be",
+  "meta": {
+    "instanceId": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "id": "GTgyYwGDba9awt0e",
+  "tags": []
+}

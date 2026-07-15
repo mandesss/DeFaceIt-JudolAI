@@ -1,0 +1,418 @@
+{
+  "name": "Workflow 2 - Scraper Worker",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Payload test untuk domain polinema.ac.id\n// Setelah hasil di node 'Google Search API' keluar,\n// klik kanan node itu -> Pin Data, biar eksekusi selanjutnya\n// tidak hit API lagi (pakai data yang sudah di-pin).\nreturn [{\n  json: {\n    query: 'site:ub.ac.id',\n    domain: 'ub.ac.id',\n    job_id: 'test-job-ub-001',\n    start: 1,\n    total_pages: 1\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2128,
+        1312
+      ],
+      "id": "c7754dd9-da2f-40dd-83e5-f432fbc50b2b",
+      "name": "Mock Data"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2352,
+        1312
+      ],
+      "id": "ad4598b7-94ff-474d-81f7-25b67c6a5e43",
+      "name": "Manual Trigger (Test Polinema)"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "judol-scraper",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -2352,
+        -16
+      ],
+      "id": "4a87485e-1bdc-4cd0-878e-5307578bf24c",
+      "name": "Webhook In",
+      "webhookId": "scraper-worker-001"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body || $json;\nconst query  = b.query  || '';\nconst domain = b.domain || '';\nconst job_id = b.job_id || '';\nconst start  = parseInt(b.start, 10) || 1;\nconst total  = parseInt(b.total_pages, 10) || 5;\n\nif (!query || !domain || !job_id) {\n  throw new Error(`Payload tidak lengkap: query=${query}, domain=${domain}, job_id=${job_id}`);\n}\n\nconsole.log(`[Scraper] job_id=${job_id} start=${start} domain=${domain}`);\nreturn [{ json: { query, domain, job_id, start, total_pages: total } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2160,
+        -16
+      ],
+      "id": "95502f9d-b35c-422d-9d46-c8841577d8d3",
+      "name": "Validate Input"
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        -1968,
+        -16
+      ],
+      "id": "9692d056-c88e-4f2d-989c-283d456e0274",
+      "name": "Wait 2s",
+      "webhookId": "scraper-wait-search"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/customsearch/v1",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "YOUR_GOOGLE_CSE_API_KEY"
+            },
+            {
+              "name": "cx",
+              "value": "YOUR_GOOGLE_CSE_CX"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.query }}"
+            },
+            {
+              "name": "num",
+              "value": "10"
+            },
+            {
+              "name": "start",
+              "value": "={{ $json.start }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -1776,
+        -16
+      ],
+      "id": "8f0cb6fa-4ce2-43f1-8216-bebec444270f",
+      "name": "Google Search API"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6bbebc8f-566a-4b91-bbce-9f2b9781a58c",
+              "leftValue": "={{ ($json.items || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "smallerEqual",
+                "name": "filter.operator.smallerEqual"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1600,
+        224
+      ],
+      "id": "7d7d033b-7811-4177-8204-33b87d3ded82",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('Validate Input').first().json;\nconst start       = meta.start;\nconst total_pages = meta.total_pages;\nconst page_number = Math.floor((start - 1) / 10) + 1;\n\n// CSE kosong → ini page terakhir yang ada, total aktual = page ini\nconst actual_total_pages = page_number;\nconst is_last_page = true;\n\nconsole.log(`[Failed URLs] job_id=${meta.job_id} start=${start} actual_total=${actual_total_pages}`);\n\nreturn [{\n  json: {\n    job_id:       meta.job_id || '',\n    start:        start,\n    total_pages:  actual_total_pages,   // ← pakai page_number, bukan total dari orchestrator\n    is_last_page: is_last_page,\n    urls:         [],\n    _empty:       true\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1376,
+        96
+      ],
+      "id": "642a8655-3254-4529-8c96-a18ddff37032",
+      "name": "Failed URLs"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b      = $('Validate Input').item.json;\n// const b      = $('Mock Data').item.json;\nconst domain = b.domain;\nconst job_id = b.job_id;\nconst start  = b.start;\nconst total  = b.total_pages;\nconst raw    = $json.items || [];\n\nconst page_number  = Math.floor((start - 1) / 10) + 1;\nconst is_last_page = page_number >= total;\n\nconst filtered = [];\nfor (const res of raw) {\n  const link = res.link || '';\n  if (!link) continue;\n  const hostname = link.replace(/^https?:\\/\\//, '').split('/')[0];\n  if (hostname === domain || hostname.endsWith('.' + domain)) {\n    const cleanTitle = (res.htmlTitle || res.title || '')\n      .replace(/<[^>]+>/g, '')\n      .replace(/&[a-zA-Z0-9#]+;/g, ' ')\n      .trim();\n    const snippet = (res.snippet || '').trim();\n    filtered.push({ link, title: cleanTitle, snippet });\n  }\n}\n\nif (filtered.length === 0) {\n  const page_number = Math.floor((start - 1) / 10) + 1;\n  return [{ json: { domain, job_id, start, total_pages: page_number, is_last_page: true, urls: [], _empty: true } }];\n}\n\nconsole.log(`[ExtractFilter] job_id=${job_id} start=${start} found=${filtered.length} URLs`);\nreturn [{ json: { domain, job_id, start, total_pages: total, is_last_page, urls: filtered, _empty: false } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1376,
+        240
+      ],
+      "id": "c8fb9c73-8b20-4982-827d-7e6726e7ea6f",
+      "name": "Extract & Filter URLs"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sitemap fallback: jika CSE kosong, coba ambil dari sitemap.xml\nconst item       = $input.first().json;\nconst domain     = item.domain;\nconst job_id     = item.job_id;\nconst start      = item.start;\nconst total      = item.total_pages;\nconst page_index   = Math.floor((start - 1) / 10);\nconst is_last_page = (page_index + 1) >= total;\n\n// Kalau sudah punya URLs dari CSE, teruskan saja\nif (!item._empty && item.urls && item.urls.length > 0) {\n  return [{ json: { ...item, is_last_page } }];\n}\n\nconst perPage = 10;\nconst offset  = page_index * perPage;\nconst sitemapUrls = [\n  `https://${domain}/sitemap.xml`,\n  `https://${domain}/sitemap_index.xml`,\n  `https://www.${domain}/sitemap.xml`,\n];\n\nlet urls = [];\nfor (const sitemapUrl of sitemapUrls) {\n  try {\n    const resp = await $helpers.httpRequest({\n      method: 'GET', url: sitemapUrl,\n      returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 8000\n    });\n    const body = resp.body || '';\n    if (!body || resp.statusCode !== 200) continue;\n    const matches = [...body.matchAll(/<loc>\\s*(https?:\\/\\/[^\\s<]+)\\s*<\\/loc>/gi)];\n    const allLocs = matches.map(m => m[1].trim())\n      .filter(u => { const h = u.replace(/^https?:\\/\\//, '').split('/')[0]; return h === domain || h.endsWith('.' + domain); });\n    if (allLocs.length === 0) continue;\n    urls = allLocs.slice(offset, offset + perPage).map(u => ({ link: u, title: '', snippet: '' }));\n    console.log(`[Sitemap] got=${urls.length}`);\n    break;\n  } catch(e) { console.log(`[Sitemap] Gagal: ${e.message}`); }\n}\n\nif (urls.length === 0) {\n  return [{ json: { domain, job_id, start, total_pages: total, is_last_page, urls: [], _empty: true } }];\n}\nreturn [{ json: { domain, job_id, start, total_pages: total, is_last_page, urls, _empty: false } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1136,
+        240
+      ],
+      "id": "248b889f-7ab3-409e-80c3-f3f9b1841bbb",
+      "name": "Sitemap Fallback"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR_FASTAPI_URL/predict/batch",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"job_id\":      $json.job_id,\n  \"page\":        $json.page,\n  \"total_pages\": $json.total_pages,\n  \"is_last\":     $json.is_last,\n  \"items\": $json.url ? [{\n    \"url\":            $json.url,\n    \"google_snippet\": $json.google_snippet,\n    \"text_chunks\":    $json.text_chunks,\n    \"blocked\":        $json.blocked,\n    \"job_id\":         $json.job_id,\n    \"page\":           $json.page,\n    \"is_last\":        $json.is_last\n  }] : []\n} }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -336,
+        432
+      ],
+      "id": "c0da1d87-415e-4e61-969c-275af17239a5",
+      "name": "Hit FastAPI",
+      "executeOnce": false,
+      "onError": "continueRegularOutput",
+      "notes": "Langsung hit FastAPI per URL. items=[] jika page kosong, is_last=true untuk signal done."
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst urls = data.urls || [];\n\nconst job_id = data.job_id;\nconst start = data.start;\nconst total_pages = data.total_pages;\nconst domain = data.domain;\n\nconst total_urls = urls.length;\n\nif (total_urls === 0) {\n  return [{\n    json: {\n      url: null,\n      job_id,\n      start,\n      total_pages,\n      domain,\n      is_last: true,\n      _empty: true\n    }\n  }];\n}\n\nconst page_number = Math.floor((start - 1) / 10) + 1;\nconst is_last_page = page_number >= total_pages;\n\nreturn urls.map((u, idx) => ({\n  json: {\n    url: u,\n    job_id,\n    start,\n    total_pages,\n    domain,\n\n    is_last:\n      is_last_page &&\n      idx === total_urls - 1\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -928,
+        432
+      ],
+      "id": "04f11ba2-a9b2-451f-9aa4-23969fc2ec22",
+      "name": "Split URLs"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item        = $input.item.json;\nconst u           = item.url;\nconst job_id      = item.job_id;\nconst start       = item.start;\nconst total_pages = item.total_pages;\nconst is_last     = item.is_last;\n\nif (!u || item._empty) {\n  return { url: null, html: '', google_snippet: '', blocked: true, job_id, start, total_pages, is_last };\n}\n\nconst PLAYWRIGHT_BASE = 'https://YOUR_FASTAPI_URL/fetch-js';\n\nconst HEADERS = {\n  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',\n  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',\n  'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8'\n};\n\nfunction bodyToString(body) {\n  if (!body) return '';\n  if (typeof body === 'string') return body;\n  if (typeof body === 'object') return body.html || JSON.stringify(body);\n  return String(body);\n}\n\nfunction isCloudflareChallenge(html) {\n  if (!html) return false;\n  const lower = html.toLowerCase();\n  return (\n    (lower.includes('just a moment') && lower.includes('enable javascript')) ||\n    lower.includes('cf-mitigated') ||\n    lower.includes('_cf_chl_opt') ||\n    lower.includes('cloudflare ray id') ||\n    (lower.includes('checking your browser') && lower.includes('cloudflare'))\n  );\n}\n\n// Cek apakah HTML punya konten teks yang berarti setelah strip tag\nfunction hasMeaningfulContent(html) {\n  if (!html || html.length < 100) return false;\n  // Strip semua tag, cek apakah ada teks tersisa\n  const text = html\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  // Minimal 80 kata agar dianggap punya konten\n  return text.split(/\\s+/).length >= 80;\n}\n\nasync function fetchHTTP(url) {\n  try {\n    const resp = await this.helpers.httpRequest({\n      method: 'GET',\n      url,\n      headers: HEADERS,\n      timeout: 8000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true\n    });\n    return { status: resp.statusCode, html: bodyToString(resp.body) };\n  } catch {\n    return { status: 0, html: '' };\n  }\n}\n\nasync function fetchPlaywright(url) {\n  try {\n    const endpoint = `${PLAYWRIGHT_BASE}?url=${encodeURIComponent(url)}`;\n    const resp = await this.helpers.httpRequest({\n      method: 'GET',\n      url: endpoint,\n      timeout: 30000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true\n    });\n\n    // LOG raw response untuk debug\n    const bodyType = typeof resp.body;\n    const bodyPreview = bodyType === 'string'\n      ? resp.body.substring(0, 200)\n      : JSON.stringify(resp.body).substring(0, 200);\n    console.log(`[PW-RAW] type=${bodyType} statusCode=${resp.statusCode} preview=${bodyPreview}`);\n\n    let parsed;\n    if (typeof resp.body === 'object') {\n      parsed = resp.body;\n    } else {\n      parsed = JSON.parse(resp.body);\n    }\n\n    console.log(`[PW-PARSED] html_len=${parsed.html ? parsed.html.length : 0} status=${parsed.status}`);\n\n    return {\n      status: parsed.status,\n      html: parsed.html || ''\n    };\n  } catch(e) {\n    console.log(`[PW-ERROR] ${e.message}`);\n    return { status: 0, html: '' };\n  }\n}\n\nconst google_snippet = [u.title, u.snippet].filter(Boolean).join(' - ') || '';\n\n// ── Step 1: HTTP Fetch ─────────────────────────────────────────\nlet html   = '';\nlet source = 'none';\n\nconst http = await fetchHTTP.call(this, u.link);\nconst httpOk = http.html\n  && !isCloudflareChallenge(http.html)\n  && hasMeaningfulContent(http.html);\n\nif (httpOk) {\n  // ── Step 2a: HTTP berhasil — pakai langsung ────────────────\n  html   = http.html;\n  source = 'http';\n  console.log(`[HTTP] OK len=${http.html.length} url=${u.link}`);\n\n} else {\n  // ── Step 2b: HTTP gagal/CF/kosong — fallback Playwright ───\n  const reason = !http.html\n    ? 'empty'\n    : isCloudflareChallenge(http.html)\n      ? 'cloudflare'\n      : 'thin-content';\n  console.log(`[HTTP] ${reason} len=${http.html.length} → Playwright url=${u.link}`);\n\n  const pw = await fetchPlaywright.call(this, u.link);\n  console.log(`[PW] len=${pw.html ? pw.html.length : 0} url=${u.link}`);\n\n  if (pw.html && !isCloudflareChallenge(pw.html)) {\n    html   = pw.html;\n    source = 'playwright';\n  } else {\n    source = 'blocked';\n  }\n}\n\n// ── Step 3: Tentukan blocked ───────────────────────────────────\nconst blocked = source === 'blocked' || source === 'none';\n\nconsole.log(`[FetchHTML] source=${source} blocked=${blocked} url=${u.link}`);\n\nreturn {\n  url:          u.link,\n  html:         blocked ? '' : html,\n  google_snippet,\n  blocked,\n  job_id,\n  start,\n  total_pages,\n  is_last\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -736,
+        432
+      ],
+      "id": "6ee6cb22-a1a2-48af-961d-ed91e25515fa",
+      "name": "Fetch HTML"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item.json;\n\nfunction stripHTML(html) {\n  return html\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n    .replace(/<table[\\s\\S]*?<\\/table>/gi, ' ')\n    .replace(/<nav[\\s\\S]*?<\\/nav>/gi, ' ')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst page = Math.floor((item.start - 1) / 10) + 1;\n\n// Kasus 1: URL null (item kosong dari Split URLs)\nif (!item.url) {\n  return {\n    url: null,\n    google_snippet: item.google_snippet || '',\n    text_chunks: [],\n    blocked: true,\n    job_id: item.job_id,\n    start: item.start,\n    total_pages: item.total_pages,\n    is_last: item.is_last,\n    page\n  };\n}\n\n// Kasus 2: blocked (Cloudflare / fetch gagal) — jangan proses html\nif (item.blocked) {\n  return {\n    url: item.url,\n    google_snippet: item.google_snippet || '',\n    text_chunks: [],\n    blocked: true,\n    job_id: item.job_id,\n    start: item.start,\n    total_pages: item.total_pages,\n    is_last: item.is_last,\n    page\n  };\n}\n\n// Kasus 3: HTML ada, proses normal\nconst clean_text = stripHTML(item.html || '');\n\n// Double-check: kalau setelah strip hasilnya pendek, anggap blocked\nif (clean_text.length < 50) {\n  return {\n    url: item.url,\n    google_snippet: item.google_snippet || '',\n    text_chunks: [],\n    blocked: true,\n    job_id: item.job_id,\n    start: item.start,\n    total_pages: item.total_pages,\n    is_last: item.is_last,\n    page\n  };\n}\n\nconst words = clean_text.split(/\\s+/);\n\nconst CHUNK_SIZE = 256;\nconst OVERLAP    = 50;\nconst chunks     = [];\n\nlet pos = 0;\nwhile (pos < words.length) {\n  chunks.push(words.slice(pos, pos + CHUNK_SIZE).join(' '));\n  pos += CHUNK_SIZE - OVERLAP;\n}\n\nconsole.log(`[Process] url=${item.url} chunks=${chunks.length} blocked=false`);\n\nreturn {\n  url: item.url,\n  google_snippet: item.google_snippet || '',\n  text_chunks: chunks,\n  blocked: false,\n  job_id: item.job_id,\n  start: item.start,\n  total_pages: item.total_pages,\n  is_last: item.is_last,\n  page\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        432
+      ],
+      "id": "1f38b107-97e7-4ef6-96f6-f568e6acbccc",
+      "name": "Process HTML"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger (Test Polinema)": {
+      "main": [
+        [
+          {
+            "node": "Mock Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock Data": {
+      "main": [
+        []
+      ]
+    },
+    "Webhook In": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Wait 2s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 2s": {
+      "main": [
+        [
+          {
+            "node": "Google Search API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Search API": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Failed URLs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract & Filter URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed URLs": {
+      "main": [
+        [
+          {
+            "node": "Sitemap Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract & Filter URLs": {
+      "main": [
+        [
+          {
+            "node": "Sitemap Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sitemap Fallback": {
+      "main": [
+        [
+          {
+            "node": "Split URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split URLs": {
+      "main": [
+        [
+          {
+            "node": "Fetch HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch HTML": {
+      "main": [
+        [
+          {
+            "node": "Process HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process HTML": {
+      "main": [
+        [
+          {
+            "node": "Hit FastAPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ab930c50-78ed-42b8-a7a3-0245d6636b99",
+  "meta": {
+    "instanceId": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "id": "iBkPci38eWN8QSBk",
+  "tags": []
+}

@@ -1,0 +1,188 @@
+<!-- ══ DeFaceIt — frontend/defaceit.html ═══════════════════════
+     Markup halaman utama. Styling di style.css, logic di app.js
+     (keduanya di folder frontend/, di-serve oleh backend/main.py)
+     ════════════════════════════════════════════════════════ -->
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DeFaceIt — Deteksi Konten Perjudian</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ── Navigasi ─────────────────────────────────────────── -->
+<nav>
+  <span class="brand">DeFace<span>It</span></span>
+  <div class="nav-links">
+    <button class="nav-btn active" id="nav-scan" onclick="navScan()">Deteksi</button>
+    <button class="nav-btn" id="nav-history" onclick="navHistory()">Riwayat</button>
+  </div>
+</nav>
+
+<!-- ── Screen: Landing ──────────────────────────────────── -->
+<div class="screen active" id="screen-landing">
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;padding:60px 24px 40px;">
+
+    <span class="hero-eyebrow">AI-Powered Detection</span>
+
+    <div class="hero">
+      <h1>Deteksi Konten <em>Perjudian</em><br>Secara Instan</h1>
+      <p class="hero-sub">Masukkan domain yang ingin anda periksa. Sistem akan mencari semua halaman terkait dan mendeteksi konten perjudian secara otomatis.</p>
+    </div>
+
+    <div class="input-card">
+      <label for="url-single">Masukkan Domain Website</label>
+      <div class="input-row">
+        <input
+          class="url-field"
+          id="url-single"
+          type="text"
+          placeholder="contoh: polinema.ac.id atau www.polinema.ac.id"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button class="btn-primary" id="btn-detect" onclick="detectSingle()">
+          Mulai Deteksi
+        </button>
+      </div>
+
+      <p class="url-hint">
+        Sistem hanya mendukung domain instansi Indonesia —
+        <code>go.id</code>, <code>ac.id</code>, <code>sch.id</code>, <code>or.id</code>, dan <code>desa.id</code>.
+      </p>
+
+      <div class="hint-row">
+        <span class="hint-dot"></span>
+        <span>Model aktif &amp; siap mendeteksi</span>
+      </div>
+    </div>
+
+  </div>
+  <footer>© 2026 DeFaceIt. Dibuat untuk mendeteksi konten perjudian secara otomatis.</footer>
+</div>
+
+<!-- ── Screen: Loading ──────────────────────────────────── -->
+<div class="screen" id="screen-loading">
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:20px;padding:40px;">
+    <div class="spinner"></div>
+    <p id="loading-text" style="font-size:15px;color:var(--muted)">Menganalisis halaman...</p>
+    <p id="loading-domain" style="font-size:13px;color:var(--muted);opacity:.6"></p>
+  </div>
+</div>
+
+<!-- ── Screen: Results ──────────────────────────────────── -->
+<div class="screen" id="screen-results">
+  <div style="max-width:1040px;width:100%;margin:0 auto;flex:1;display:flex;flex-direction:column;padding:40px;">
+
+    <div class="results-header">
+      <div>
+        <h2>Hasil Deteksi</h2>
+        <p id="res-domain-label" style="font-size:13px;color:var(--muted);margin-top:4px;"></p>
+      </div>
+      <button class="btn-back" id="btn-back-results" onclick="goHome()">← Deteksi Baru</button>
+    </div>
+
+    <div class="summary-cards">
+      <div class="sum-card">
+        <div class="sc-num" id="res-total">—</div>
+        <div class="sc-label">Total URL</div>
+      </div>
+      <div class="sum-card">
+        <div class="sc-num red" id="res-danger">—</div>
+        <div class="sc-label">Bahaya</div>
+      </div>
+      <div class="sum-card">
+        <div class="sc-num" id="res-warning" style="color:var(--warning)">—</div>
+        <div class="sc-label">Peringatan</div>
+      </div>
+      <div class="sum-card">
+        <div class="sc-num green" id="res-safe">—</div>
+        <div class="sc-label">Aman</div>
+      </div>
+      <div class="sum-card">
+        <div class="sc-num" id="res-blocked" style="color:#6b7280">—</div>
+        <div class="sc-label">Gagal Akses</div>
+      </div>
+    </div>
+
+    <!-- Scanning banner: progress & status, dikelola oleh app.js -->
+    <div id="scanning-banner" style="display:none;">
+      <div id="sb-top-row">
+        <div id="sb-spinner"></div>
+        <div id="sb-check">✓</div>
+        <div id="sb-text-wrap">
+          <div id="sb-label">Memulai analisis…</div>
+          <div id="sb-meta"></div>
+          <div id="sb-track"><div id="sb-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">
+        Semua
+      </button>
+      <button class="filter-btn" data-filter="danger" onclick="setFilter('danger', this)">
+        <span class="filter-dot dot-danger"></span>Bahaya
+      </button>
+      <button class="filter-btn" data-filter="warning" onclick="setFilter('warning', this)">
+        <span class="filter-dot dot-warning"></span>Peringatan
+      </button>
+      <button class="filter-btn" data-filter="safe" onclick="setFilter('safe', this)">
+        <span class="filter-dot dot-safe"></span>Aman
+      </button>
+      <button class="filter-btn" data-filter="blocked" onclick="setFilter('blocked', this)">
+        <span class="filter-dot dot-blocked"></span>Gagal Akses
+      </button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:24%">URL Halaman</th>
+            <th style="width:26%">Google Title</th>
+            <th style="width:26%">HTML Snippet</th>
+            <th style="width:12%">Status</th>
+          </tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+      </table>
+    </div>
+
+    <div id="pagination-bar" class="pagination-bar"></div>
+
+  </div>
+  <footer>© 2026 DeFaceIt.</footer>
+</div>
+
+<!-- ── Screen: History ──────────────────────────────────── -->
+<div class="screen" id="screen-history">
+  <div style="max-width:1040px;width:100%;margin:0 auto;flex:1;display:flex;flex-direction:column;padding:40px;">
+
+    <div class="results-header">
+      <div>
+        <h2>Riwayat Deteksi</h2>
+        <p style="font-size:13px;color:var(--muted);margin-top:4px;">
+      </div>
+    </div>
+
+    <div id="history-empty" style="display:none;flex:1;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:80px 0;text-align:center;">
+      <p style="color:var(--muted);font-size:14px;">Belum ada riwayat deteksi</p>
+    </div>
+
+    <div id="history-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+
+  </div>
+  <footer>© 2026 DeFaceIt.</footer>
+</div>
+
+<!-- ── Toast notifikasi ─────────────────────────────────── -->
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

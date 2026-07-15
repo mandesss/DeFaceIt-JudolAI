@@ -1,0 +1,63 @@
+# ── Python (backend/) ────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Packaging artifacts
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Jupyter notebook checkpoints (model/training/)
+.ipynb_checkpoints/
+
+# ── Model weights & checkpoints ──────────────────────────
+# Jangan commit weights langsung — terlalu besar untuk GitHub.
+# Upload ke HuggingFace Hub / Drive, taruh link-nya di README.
+model/base/
+model/final/
+model/weights/*.bin
+model/weights/*.safetensors
+model/weights/*.pt
+*.ckpt
+
+# Dataset mentah (kalau ada file besar/raw scraping)
+model/dataset/raw/
+*.csv.gz
+
+# ── Environment & secrets ────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Node / frontend (kalau nanti pakai bundler) ──────────
+node_modules/
+dist/
+.parcel-cache/
+
+# ── n8n ───────────────────────────────────────────────────
+# Kalau self-hosted n8n dijalankan di folder repo (bukan disarankan,
+# tapi jaga-jaga), jangan ikut commit data & config instance-nya.
+.n8n/
+
+# ── Logs ──────────────────────────────────────────────────
+*.log
+logs/
+
+# ── OS files ──────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Editor / IDE ──────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+
+# ── Misc ──────────────────────────────────────────────────
+*.tmp
+.cache/
